@@ -83,6 +83,41 @@ rm -rf "$stage/resources/app.asar.unpacked/node_modules/koffi/build"
 
 mkdir -p "$stage/resources/agent"
 python3 -I "$repo/lib/unzip_backslash.py" "$res/agent.zip" "$stage/resources/agent"
+# Recent Amazon Quick releases use Electron as Node.js instead of
+# bundling node.exe with Playwright. Under Wine, the Windows helper
+# cannot execute the native Linux Electron binary.
+node_target="$stage/resources/agent/_internal/playwright/driver/node.exe"
+if [[ ! -f "$node_target" ]]; then
+  [[ -f "$stage/resources/agent/quickwork-agent.exe" ]] \
+    || die "Windows agent missing"
+  [[ -f "$(dirname "$node_target")/package/cli.js" ]] \
+    || die "Playwright driver layout changed"
+
+  node_version="24.23.0"
+  node_sha256="1a86b01b32f129527aaf4226c334a8f75a0d318fd021c9f05112f3b8bac08c25"
+  node_cached="$cache/node-v$node_version-win-x64.exe"
+
+  if [[ ! -f "$node_cached" ]]; then
+    log "Downloading Windows Node.js $node_version"
+    curl -fsSL --retry 3 \
+      -o "$work/node.exe" \
+      "https://nodejs.org/dist/v$node_version/win-x64/node.exe"
+
+    printf '%s  %s\n' "$node_sha256" "$work/node.exe" \
+      | sha256sum -c --quiet - \
+      || die "Node.js checksum mismatch"
+
+    mv "$work/node.exe" "$node_cached"
+  fi
+
+  printf '%s  %s\n' "$node_sha256" "$node_cached" \
+    | sha256sum -c --quiet - \
+    || die "Cached Node.js checksum mismatch"
+
+  log "Installing standalone Windows Node.js runtime"
+  install -m755 "$node_cached" "$node_target"
+fi
+
 for f in quickwork-agent.exe _internal/playwright/driver/node.exe; do
   [[ -f "$stage/resources/agent/$f" ]] || die "agent/$f missing; the helper layout changed"
 done
