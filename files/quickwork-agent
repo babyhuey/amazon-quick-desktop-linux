@@ -28,7 +28,7 @@ for var in QUICKWORK_RESOURCES_PATH QUICKWORK_ROOT QUICKWORK_BASE QUICKWORK_USER
   fi
 done
 # A Wine process can't start the Linux Electron binary as its Node runtime.
-export QUICKWORK_NODE_PATH="$(to_win "$here/_internal/playwright/driver/node.exe")"
+export QUICKWORK_NODE_PATH="$(to_win "$here/node.exe")"
 unset TMPDIR
 
 # Windows Node children inherit stderr and crash on a Unix pipe (libuv EBADF); a file works.

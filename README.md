@@ -125,7 +125,7 @@ Each of these breaks the app on stock Wine:
 |---|---|---|
 | `wineboot` waits on a hidden "install Wine Mono/Gecko?" dialog | First launch hangs forever | `WINEDLLOVERRIDES="mscoree,mshtml="`; the helper needs neither .NET nor the built-in browser engine |
 | Wine's `_locking()` doesn't set `errno` when a file lock is busy | Python `filelock` raises `OSError` (errno 0) instead of retrying, so sign-in state can't be read or saved | `winetricks ucrtbase2019` installs Microsoft's C runtime into the prefix |
-| A Wine process can't start the Linux Electron binary as Node | `WinError 6` when the helper starts its network proxy or other Node tools | The wrapper points the helper at the Windows `node.exe` it already bundles |
+| A Wine process can't start the Linux Electron binary as Node | `WinError 6` when the helper starts its network proxy or other Node tools | The build downloads the official Windows `node.exe` (same major version as the app's Electron) and the wrapper points the helper at it |
 | Windows Node crashes when it inherits a Linux pipe as stdio | `Error: open EBADF` from Node, and the proxy never reports its port | The wrapper sends the helper's stderr to a log file instead of a pipe |
 | The helper only recognizes its profile folder by its own Windows path (`C:\users\<you>\.quickwork\...`), and after sign-in the interface turns that path into `<current dir>/C:\users\...` | Sign-in succeeds, then the app drops back to the login screen | The wrapper keeps the Windows part of such paths and passes `~/.quickwork` paths in the helper's own `C:\users\...` form |
 
