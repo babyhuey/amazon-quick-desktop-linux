@@ -10,6 +10,8 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 installer_url="https://desktop.downloads.quick.aws.com/windows/x64/Amazon-Quick.exe"
+# The helper runs its Node tools on this instead of Electron (see files/quickwork-agent).
+node_version="24.22.1"
 home_dir="${AMAZON_QUICK_HOME:-$HOME/.local/share/amazon-quick}"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/amazon-quick"
 
@@ -65,6 +67,17 @@ if [[ ! -f "$ezip" ]]; then
   mv "$ezip.part" "$ezip"
 fi
 
+nodeexe="$cache/node-v$node_version-win-x64.exe"
+if [[ ! -f "$nodeexe" ]]; then
+  log "Downloading Windows Node $node_version"
+  base="https://nodejs.org/dist/v$node_version"
+  curl -fsSL --retry 3 -o "$nodeexe.part" "$base/win-x64/node.exe"
+  curl -fsSL "$base/SHASUMS256.txt" | grep " win-x64/node.exe\$" \
+    | sed "s|win-x64/node.exe|$nodeexe.part|" | sha256sum -c --quiet - \
+    || die "Node checksum mismatch"
+  mv "$nodeexe.part" "$nodeexe"
+fi
+
 out="$home_dir/app-$version"
 stage="$home_dir/.app-$version.tmp"
 rm -rf "$stage"
@@ -83,10 +96,10 @@ rm -rf "$stage/resources/app.asar.unpacked/node_modules/koffi/build"
 
 mkdir -p "$stage/resources/agent"
 python3 -I "$repo/lib/unzip_backslash.py" "$res/agent.zip" "$stage/resources/agent"
-for f in quickwork-agent.exe _internal/playwright/driver/node.exe; do
-  [[ -f "$stage/resources/agent/$f" ]] || die "agent/$f missing; the helper layout changed"
-done
+[[ -f "$stage/resources/agent/quickwork-agent.exe" ]] \
+  || die "agent/quickwork-agent.exe missing; the helper layout changed"
 install -m755 "$repo/files/quickwork-agent" "$stage/resources/agent/quickwork-agent"
+install -m755 "$nodeexe" "$stage/resources/agent/node.exe"
 install -m755 "$repo/files/amazon-quick.sh" "$repo/files/setup-prefix.sh" "$stage/"
 python3 -I "$repo/lib/asar.py" "$res/app.asar" extract 'dist/renderer/assets/icon-*.png' "$stage/amazon-quick.png"
 
